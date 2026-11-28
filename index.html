@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Mi Rol</title>
+<style>
+*{box-sizing:border-box} body{margin:0;font-family:system-ui,Arial;background:#0f1115;color:#fff}
+header{padding:14px 16px;background:#1a1d24;display:flex;justify-content:space-between;align-items:center;position:sticky;top:0}
+header b{font-size:19px} .btn{background:#2a8cff;border:0;color:#fff;padding:10px 14px;border-radius:999px;cursor:pointer;font-size:15px}
+.btn-ghost{background:#2a2f3a} .card{background:#1a1d24;border-radius:16px;padding:14px;margin:12px}
+input,textarea,select{width:100%;padding:12px;border-radius:12px;border:1px solid #333;background:#11141a;color:#fff;font-size:16px;margin:6px 0}
+label{font-size:13px;color:#aaa}
+.bubble{max-width:85%;padding:10px 14px;border-radius:18px;margin:8px 0;line-height:1.5;white-space:pre-wrap;word-break:break-word}
+.me{background:#2a8cff;margin-left:auto;border-bottom-right-radius:6px}
+.other{background:#23262e;border-bottom-left-radius:6px}
+#chat{padding:12px;min-height:300px}
+.toast{position:fixed;left:50%;transform:translateX(-50%);bottom:90px;background:rgba(20,22,28,.88);padding:10px 16px;border-radius:999px;backdrop-filter:blur(6px);display:none;z-index:99}
+.tabs{display:flex;gap:8px;overflow:auto;padding:0 12px}
+.tab{padding:10px 14px;border-radius:999px;background:#22262e;white-space:nowrap;cursor:pointer}
+.tab.active{background:#2a8cff}
+</style>
+</head>
+<body>
+<header><b>💬 Mi Rol</b><span id="status">⚪ Sin verificar</span></header>
+<div class="tabs" id="tabs"></div>
+<div id="app"></div>
+<div class="toast" id="toast"></div>
+<script>
+let state = JSON.parse(localStorage.getItem('mirol')||'{"stories":[],"current":0,"tab":"chat"}');
+if(!state.stories.length) state.stories=[{name:"Mi Historia",emoji:"🌟",color:"#2a8cff",characters:[],messages:[],summaries:[],world:"",scenes:[]}];
+function save(){localStorage.setItem('mirol',JSON.stringify(state)); toast('Guardado');}
+function toast(t){let el=document.getElementById('toast');el.textContent=t;el.style.display='block';setTimeout(()=>el.style.display='none',3000); el.onclick=()=>el.style.display='none';}
+function renderTabs(){let tabs=['chat','personajes','resumen','mundo','ajustes']; document.getElementById('tabs').innerHTML=tabs.map(t=>`<div class="tab ${state.tab===t?'active':''}" onclick="state.tab='${t}';render()">${t==='chat'?'Chat':t==='personajes'?'Personajes':t==='resumen'?'Resumen':t==='mundo'?'Mundo':'Ajustes / Key'}</div>`).join('');}
+function render(){
+ renderTabs();
+ let s=state.stories[state.current]||state.stories[0];
+ let app=document.getElementById('app');
+ if(state.tab==='chat'){
+  app.innerHTML=`<div class="card"><b>${s.emoji} ${s.name}</b><p style="color:#aaa;font-size:13px">Estilo Telegram - Chat grande - Tus fichas quedan guardadas</p><div id="chat">${s.messages.map(m=>`<div class="bubble ${m.me?'me':'other'}"><b>${m.me?'Tú':m.who||'Personaje'}</b><br>${m.text}<div style="font-size:11px;opacity:.7;text-align:right">${m.time||''}</div></div>`).join('')||'<p style="color:#aaa">Sin mensajes aún. Escribe abajo para empezar tu rol.</p>'}</div>
+  <input id="msg" placeholder="Escribe tu mensaje..."><button class="btn" onclick="send()">Enviar ➤</button>
+  <p style="font-size:12px;color:#aaa">Si usas OpenRouter, pega tu resumen + ficha en Silly/Gemini por ahora. En GitHub ya podrás conectar la key.</p></div>`;
+ } else if(state.tab==='personajes'){
+  app.innerHTML=`<div class="card"><h3>Crear personaje</h3><button class="btn" onclick="addChar('Alma de la Historia')">✨ Alma de la Historia</button> <button class="btn btn-ghost" onclick="addChar('Tu Protagonista')">👑 Tu Protagonista</button><p style="color:#aaa;font-size:13px">Alma = habita tu mundo. Tu Protagonista = solo tú lo controlas, la IA nunca habla por él.</p>
+  ${s.characters.map((c,i)=>`<div class="card" style="margin:8px 0"><b>${c.emoji||'🧑'} ${c.name} - ${c.type}</b><br><label>Nombre</label><input value="${c.name}" onchange="s.characters[${i}].name=this.value;save2()"><label>Apariencia</label><textarea onchange="s.characters[${i}].look=this.value;save2()">${c.look||''}</textarea><label>Ropa actual</label><textarea onchange="s.characters[${i}].clothes=this.value;save2()">${c.clothes||''}</textarea><label>Personalidad</label><textarea onchange="s.characters[${i}].pers=this.value;save2()">${c.pers||''}</textarea></div>`).join('')||'<p style="color:#aaa">Sin personajes aún</p>'}</div>`;
+ } else if(state.tab==='resumen'){
+  app.innerHTML=`<div class="card"><h3>Resumen Acumulado - Nunca se borra</h3><p style="color:#aaa;font-size:13px">Cada resumen nuevo se agrega al final, nunca borra los anteriores.</p><textarea id="sum" rows="8" placeholder="Escribe tu resumen aquí..."></textarea><button class="btn" onclick="addSum()">Agregar resumen</button><button class="btn btn-ghost" onclick="copySum()">Copiar resumen completo</button><div>${s.summaries.map((x,i)=>`<div class="card"><b>Resumen ${i+1}</b><p>${x}</p></div>`).join('')}</div></div>`;
+ } else if(state.tab==='mundo'){
+  app.innerHTML=`<div class="card"><h3>Mundo</h3><textarea rows="6" onchange="s.world=this.value;save2()" placeholder="Lugares, reglas, línea de tiempo...">${s.world||''}</textarea><button class="btn" onclick="save()">Guardar mundo</button></div>`;
+ } else {
+  app.innerHTML=`<div class="card"><h3>Conexión OpenRouter</h3><label>Tu API Key</label><input id="key" type="password" placeholder="sk-or-v1-..." value="${localStorage.getItem('or_key')||''}"><button class="btn" onclick="saveKey()">Guardar Key</button> <button class="btn btn-ghost" onclick="checkKey()">Verificar Key</button> <button class="btn btn-ghost" onclick="testMsg()">Enviar mensaje de prueba</button><div id="keyResult" style="margin-top:10px;color:#aaa"></div><p style="font-size:13px;color:#aaa">En GitHub Pages esta verificación sí puede llamar a OpenRouter. Si sale 401 la key está mal, si sale 402 no tienes saldo.</p></div>
+  <div class="card"><h3>Configuración del Chat</h3><label>Tamaño de letra</label><input type="range" min="12" max="26" value="17" oninput="document.body.style.fontSize=this.value+'px'"><label>Color de burbujas</label><select onchange="document.documentElement.style.setProperty('--c',this.value)"><option>Azul Telegram</option><option>Verde</option><option>Rosa</option><option>Morado</option><option>Negro con letras blancas - Alto contraste</option></select><p style="font-size:13px;color:#aaa">Alto contraste: cuadros negros con letras blancas, pensado para daltónicos.</p></div>`;
+ }
+}
+function save2(){localStorage.setItem('mirol',JSON.stringify(state));}
+function send(){let v=document.getElementById('msg').value.trim(); if(!v) return; let s=state.stories[state.current]; s.messages.push({me:true,text:v,time:new Date().toLocaleTimeString()}); if(s.messages.length%15===0) toast('Ya pasaron 15 mensajes, haz un resumen - nunca se borra'); save2(); render();}
+function addChar(t){let s=state.stories[state.current]; s.characters.push({type:t,name:t==='Tu Protagonista'?'Shin':'Nuevo personaje',emoji:t==='Tu Protagonista'?'👑':'✨'}); save2(); render();}
+function addSum(){let v=document.getElementById('sum').value.trim(); if(!v) return; let s=state.stories[state.current]; s.summaries.push(v); save2(); render(); toast('Resumen guardado, los anteriores no se borraron');}
+function copySum(){let s=state.stories[state.current]; navigator.clipboard.writeText(s.summaries.join('\n\n---\n\n')); toast('Resumen completo copiado');}
+function saveKey(){localStorage.setItem('or_key',document.getElementById('key').value); toast('Key guardada');}
+async function checkKey(){let k=localStorage.getItem('or_key'); let r=document.getElementById('keyResult'); if(!k){r.textContent='Sin key';return;} r.textContent='Verificando...'; try{let res=await fetch('https://openrouter.ai/api/v1/auth/key',{headers:{Authorization:'Bearer '+k}}); let j=await res.json(); if(res.ok){r.textContent='✅ Key válida - Conectada'; document.getElementById('status').textContent='🟢 Conectado';} else {r.textContent='❌ Key inválida / sin saldo: '+(j.error?.message||res.status);} }catch(e){r.textContent='Error de conexión: '+e.message;}}
+async function testMsg(){let k=localStorage.getItem('or_key'); let r=document.getElementById('keyResult'); r.textContent='Enviando mensaje de prueba...'; try{let res=await fetch('https://openrouter.ai/api/v1/chat/completions',{method:'POST',headers:{Authorization:'Bearer '+k,'Content-Type':'application/json'},body:JSON.stringify({model:'openrouter/auto',messages:[{role:'user',content:'Di hola en una frase'}]})}); let j=await res.json(); if(res.ok) r.textContent='✅ Respuesta: '+(j.choices?.[0]?.message?.content||'OK'); else r.textContent='❌ Error: '+(j.error?.message||res.status);}catch(e){r.textContent='Error: '+e.message;}}
+render();
+</script>
+</body>
+</html>
